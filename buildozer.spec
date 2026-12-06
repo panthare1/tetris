@@ -13,7 +13,10 @@ source.exclude_patterns = test_*.py
 version = 1.0
 
 # sqlite3 is a separate python-for-android recipe; without it scores can't be saved
-requirements = python3,pygame,sqlite3
+# python-for-android's pygame recipe is pygame 2.1.0, whose pre-generated C files
+# don't compile on the Python 3.14 that p4a builds by default. Pin 3.11 (the
+# version p4a shipped alongside that pygame); hostpython3 must match python3.
+requirements = python3==3.11.5,hostpython3==3.11.5,pygame,sqlite3
 
 orientation = portrait
 fullscreen = 1
