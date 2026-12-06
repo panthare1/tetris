@@ -1,10 +1,17 @@
 import pygame
 import sqlite3
 import os
+import sys
 
 SCREEN_W, SCREEN_H = 300, 600
 SCREEN_END_W, SCREEN_END_H = 300, 1000
-DB_FILE = os.path.join(os.path.dirname(__file__), "tetris.db")
+# When packaged as an .exe, keep the DB in %LOCALAPPDATA%/Tetris (the exe unpacks to a temp dir)
+if getattr(sys, "frozen", False):
+    _BASE_DIR = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Tetris")
+    os.makedirs(_BASE_DIR, exist_ok=True)
+else:
+    _BASE_DIR = os.path.dirname(__file__)
+DB_FILE = os.path.join(_BASE_DIR, "tetris.db")
 
 C_BG        = (20,  20,  20)
 C_WHITE     = (220, 220, 220)
