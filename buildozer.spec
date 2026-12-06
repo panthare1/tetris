@@ -22,6 +22,9 @@ fullscreen = 1
 p4a.bootstrap = sdl2
 
 android.api = 34
+# Pin build-tools: by default buildozer picks the newest, which can be an
+# unreleased "rc" that sdkmanager refuses to install ("Aidl not found")
+android.build_tools_version = 34.0.0
 android.minapi = 24
 android.archs = arm64-v8a, armeabi-v7a
 android.accept_sdk_license = True
