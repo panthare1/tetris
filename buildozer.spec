@@ -22,9 +22,11 @@ fullscreen = 1
 p4a.bootstrap = sdl2
 
 android.api = 34
-# Pin build-tools: by default buildozer picks the newest, which can be an
-# unreleased "rc" that sdkmanager refuses to install ("Aidl not found")
-android.build_tools_version = 34.0.0
+# Buildozer always tries to install the newest build-tools listed, which can be
+# an "rc" preview that sdkmanager can't fetch ("Aidl not found"). The CI
+# workflow installs platform-tools, build-tools 34.0.0 and android-34 itself,
+# so tell buildozer not to touch the SDK. (Building locally: install those first.)
+android.skip_update = True
 android.minapi = 24
 android.archs = arm64-v8a, armeabi-v7a
 android.accept_sdk_license = True
