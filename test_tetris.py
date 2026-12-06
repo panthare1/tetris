@@ -280,5 +280,57 @@ class TestSettings(unittest.TestCase):
         self.assertEqual(s["Move Left"], pygame.K_a)
 
 
+class TestTouchControls(unittest.TestCase):
+    """Gesture → action mapping used for phone play."""
+
+    def setUp(self):
+        from touch import TouchControls
+        self.t = TouchControls()
+
+    def test_tap_rotates(self):
+        self.t.press((100, 300), 0)
+        self.assertEqual(self.t.release((103, 302), 120), ["rotate"])
+
+    def test_long_press_does_nothing(self):
+        self.t.press((100, 300), 0)
+        self.assertEqual(self.t.release((100, 300), 800), [])
+
+    def test_drag_right_moves_one_cell_per_step(self):
+        self.t.press((100, 300), 0)
+        actions = self.t.move((135, 302)) + self.t.move((165, 304))
+        self.assertEqual(actions, ["right", "right"])
+        self.assertEqual(self.t.release((165, 304), 600), [])
+
+    def test_drag_back_left_moves_left(self):
+        self.t.press((100, 300), 0)
+        self.t.move((131, 300))
+        self.assertEqual(self.t.move((70, 300)), ["left", "left"])
+
+    def test_sideways_drag_never_drops(self):
+        self.t.press((100, 300), 0)
+        actions = self.t.move((140, 310)) + self.t.move((140, 400))
+        self.assertNotIn("soft", actions)
+
+    def test_slow_drag_down_soft_drops(self):
+        self.t.press((100, 300), 0)
+        actions = self.t.move((100, 365))
+        actions += self.t.release((100, 365), 900)
+        self.assertEqual(actions, ["soft", "soft"])
+
+    def test_fast_flick_down_hard_drops(self):
+        self.t.press((100, 300), 0)
+        actions = self.t.release((102, 400), 120)
+        self.assertEqual(actions[-1], "hard")
+
+    def test_events_ignored_without_press(self):
+        self.assertEqual(self.t.move((200, 200)), [])
+        self.assertEqual(self.t.release((200, 200), 50), [])
+
+    def test_cancel_stops_drag(self):
+        self.t.press((100, 300), 0)
+        self.t.cancel()
+        self.assertEqual(self.t.move((200, 300)), [])
+
+
 if __name__ == "__main__":
     unittest.main()

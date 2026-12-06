@@ -1,17 +1,9 @@
 import pygame
 import sqlite3
-import os
-import sys
+from appenv import DB_FILE, IS_TOUCH
 
 SCREEN_W, SCREEN_H = 300, 600
 SCREEN_END_W, SCREEN_END_H = 300, 1000
-# When packaged as an .exe, keep the DB in %LOCALAPPDATA%/Tetris (the exe unpacks to a temp dir)
-if getattr(sys, "frozen", False):
-    _BASE_DIR = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Tetris")
-    os.makedirs(_BASE_DIR, exist_ok=True)
-else:
-    _BASE_DIR = os.path.dirname(__file__)
-DB_FILE = os.path.join(_BASE_DIR, "tetris.db")
 
 C_BG        = (20,  20,  20)
 C_WHITE     = (220, 220, 220)
@@ -109,7 +101,15 @@ class MenuManager:
 
     def show_start(self):
         selected     = 0
-        options      = ["Play", "VS Bot", "Settings"]
+        # Versus (two players on one keyboard) and key rebinding make no sense on a phone
+        if IS_TOUCH:
+            options, _actions = ["Play"], ["play"]
+            hints = ["tap : rotate", "drag <-> : move", "drag down : soft drop",
+                     "flick down : hard drop", "II button : pause"]
+        else:
+            options  = ["Play", "VS Bot", "Settings"]
+            _actions = ["play", "versus", "settings"]
+            hints = ["<-> : move", "^   : rotate", "v   : soft drop", "ESC : pause"]
         button_rects = []
         pygame.event.clear()
 
@@ -126,36 +126,35 @@ class MenuManager:
             _blit_centered(self.screen,
                            self.fs.render(f"Best: {self.high_score}", True, C_GOLD), 178)
 
-            # Draw VS Bot with its own accent colour
-            play_rect = _draw_button(self.screen, self.fm, "Play",     220, selected == 0)
-            # VS Bot button with custom colour
-            vs_color = C_VS if selected == 1 else C_WHITE
-            vs_bg    = (50, 50, 50) if selected == 1 else None
-            vs_surf  = self.fm.render("VS Bot", True, vs_color)
-            vs_rect  = vs_surf.get_rect(centerx=SCREEN_W // 2, centery=268)
-            if vs_bg:
-                pad = 10
-                pygame.draw.rect(self.screen, vs_bg,
-                                 (vs_rect.x - pad, vs_rect.y - pad // 2,
-                                  vs_rect.w + pad * 2, vs_rect.h + pad),
-                                 border_radius=6)
-            self.screen.blit(vs_surf, vs_rect)
+            button_rects = []
+            for i, label in enumerate(options):
+                cy = 220 + i * 48
+                if label == "VS Bot":
+                    # VS Bot button with its own accent colour
+                    vs_color = C_VS if selected == i else C_WHITE
+                    vs_surf  = self.fm.render(label, True, vs_color)
+                    rect     = vs_surf.get_rect(centerx=SCREEN_W // 2, centery=cy)
+                    if selected == i:
+                        pad = 10
+                        pygame.draw.rect(self.screen, (50, 50, 50),
+                                         (rect.x - pad, rect.y - pad // 2,
+                                          rect.w + pad * 2, rect.h + pad),
+                                         border_radius=6)
+                    self.screen.blit(vs_surf, rect)
+                else:
+                    rect = _draw_button(self.screen, self.fm, label, cy, selected == i)
+                button_rects.append(rect)
 
-            settings_rect = _draw_button(self.screen, self.fm, "Settings", 316, selected == 2)
-            button_rects  = [play_rect, vs_rect, settings_rect]
+            if not IS_TOUCH:
+                _blit_centered(self.screen,
+                               self.fs.render("Q to quit", True, C_DIM), 360)
 
-            _blit_centered(self.screen,
-                           self.fs.render("Q to quit", True, C_DIM), 360)
-
-            for i, line in enumerate(["<-> : move", "^   : rotate",
-                                       "v   : soft drop", "ESC : pause"]):
+            for i, line in enumerate(hints):
                 _blit_centered(self.screen,
                                self.fs.render(line, True, C_DIM), 410 + i * 24)
 
             pygame.display.flip()
             self.clock.tick(30)
-
-            _actions = ["play", "versus", "settings"]
 
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
@@ -169,6 +168,8 @@ class MenuManager:
                         if rect.collidepoint(event.pos):
                             return _actions[i]
                 if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_AC_BACK:   # Android back button
+                        return "quit"
                     if event.key in (pygame.K_UP, pygame.K_w):
                         selected = (selected - 1) % len(options)
                     if event.key in (pygame.K_DOWN, pygame.K_s):
@@ -179,7 +180,10 @@ class MenuManager:
                         return "quit"
 
     def show_pause(self, background):
-        options      = ["Resume", "Settings", "Quit"]
+        options = ["Resume", "Settings", "Quit"]
+        actions = ["resume", "settings", "quit"]
+        if IS_TOUCH:   # no key rebinding on a phone
+            options.remove("Settings"); actions.remove("settings")
         selected     = 0
         button_rects = []
         pygame.event.clear()
@@ -198,13 +202,13 @@ class MenuManager:
             _blit_centered(self.screen, self.fm.render("PAUSED", True, C_ACCENT), 210)
 
             button_rects = [
-                _draw_button(self.screen, self.fm, "Resume",   270, selected == 0),
-                _draw_button(self.screen, self.fm, "Settings", 320, selected == 1),
-                _draw_button(self.screen, self.fm, "Quit",     370, selected == 2),
+                _draw_button(self.screen, self.fm, label, 270 + i * 50, selected == i)
+                for i, label in enumerate(options)
             ]
 
-            _blit_centered(self.screen,
-                           self.fs.render("^v navigate  ENTER select", True, C_DIM), 410)
+            if not IS_TOUCH:
+                _blit_centered(self.screen,
+                               self.fs.render("^v navigate  ENTER select", True, C_DIM), 410)
 
             pygame.display.flip()
             self.clock.tick(30)
@@ -219,20 +223,23 @@ class MenuManager:
                 if event.type == pygame.MOUSEBUTTONDOWN:
                     for i, rect in enumerate(button_rects):
                         if rect.collidepoint(event.pos):
-                            return ["resume", "settings", "quit"][i]
+                            return actions[i]
                 if event.type == pygame.KEYDOWN:
-                    if event.key == pygame.K_ESCAPE:
+                    if event.key in (pygame.K_ESCAPE, pygame.K_AC_BACK):
                         return "resume"
                     if event.key in (pygame.K_UP, pygame.K_w):
                         selected = (selected - 1) % len(options)
                     if event.key in (pygame.K_DOWN, pygame.K_s):
                         selected = (selected + 1) % len(options)
                     if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
-                        return ["resume", "settings", "quit"][selected]
+                        return actions[selected]
 
     def show_game_over(self, score):
         is_new_record = self._record_and_check(score)
         options = ["Retry", "Settings", "Main Menu", "Quit"]
+        actions = ["play", "settings", "main_menu", "quit"]
+        if IS_TOUCH:   # no key rebinding on a phone
+            options.remove("Settings"); actions.remove("settings")
         selected = 0
         button_rects = []
         pygame.event.clear()
@@ -255,13 +262,12 @@ class MenuManager:
                                self.fs.render(f"Best: {self.high_score}", True, C_GOLD), 265)
 
             button_rects = [
-                _draw_button(self.screen, self.fm, "Retry", 330, selected == 0),
-                _draw_button(self.screen, self.fm, "Settings", 380, selected == 1),
-                _draw_button(self.screen, self.fm, "Main Menu", 430, selected == 2),
-                _draw_button(self.screen, self.fm, "Quit", 480, selected == 3),
+                _draw_button(self.screen, self.fm, label, 330 + i * 50, selected == i)
+                for i, label in enumerate(options)
             ]
 
-            _blit_centered(self.screen, self.fs.render("^v navigate  ENTER select", True, C_DIM), 540)
+            if not IS_TOUCH:
+                _blit_centered(self.screen, self.fs.render("^v navigate  ENTER select", True, C_DIM), 540)
 
             pygame.display.flip()
             self.clock.tick(30)
@@ -276,13 +282,15 @@ class MenuManager:
                 if event.type == pygame.MOUSEBUTTONDOWN:
                     for i, rect in enumerate(button_rects):
                         if rect.collidepoint(event.pos):
-                            return ["play", "settings", "main_menu", "quit"][i]
+                            return actions[i]
                 if event.type == pygame.KEYDOWN:
                     if event.key in (pygame.K_UP, pygame.K_w):
                         selected = (selected - 1) % len(options)
                     if event.key in (pygame.K_DOWN, pygame.K_s):
                         selected = (selected + 1) % len(options)
                     if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
-                        return ["play", "settings", "main_menu", "quit"][selected]
+                        return actions[selected]
+                    if event.key == pygame.K_AC_BACK:   # Android back button
+                        return "main_menu"
                     if event.key == pygame.K_q:
                         return "quit"
