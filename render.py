@@ -5,6 +5,7 @@ so solo and versus look identical. Only the cell size differs.
 
 import copy
 import pygame
+from logic import cell as to_cell
 
 C_GRID     = (32,  32,  32)
 C_BOARD_BG = (22,  22,  22)
@@ -46,8 +47,8 @@ def draw_board_cells(surface, board, bx, by, cell):
 def draw_piece(surface, piece, bx, by, cell, ghost=False):
     for px, py in piece.get_image():
         draw_block(surface, piece.color,
-                   bx + round(piece.x + px) * cell,
-                   by + round(piece.y + py) * cell,
+                   bx + to_cell(piece.x + px) * cell,
+                   by + to_cell(piece.y + py) * cell,
                    cell, ghost=ghost)
 
 

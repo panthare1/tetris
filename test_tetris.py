@@ -72,6 +72,31 @@ class TestBoardIsValidPos(unittest.TestCase):
         self.assertFalse(self.board.is_valid_pos(self.piece, adj_y=1))
 
 
+class TestGravityDoesNotSinkIntoStack(unittest.TestCase):
+    """Regression: with round(), a piece at y=8.5 checked row 10 instead of 9
+    and fell into the stack, overwriting locked blocks on lock."""
+
+    def test_half_row_position_still_sees_block_below(self):
+        board = Board()
+        board.grid[10][3] = RED          # block directly under row 9
+        piece = ShapeDot(3, 8.5, RED)    # sits in row 8, halfway to row 9
+        self.assertTrue(board.is_valid_pos(piece, adj_y=1))  # row 9 is free
+        piece.y = 9.5                    # now in row 9, block right below
+        self.assertFalse(board.is_valid_pos(piece, adj_y=1))
+
+    def test_slow_gravity_never_overwrites_locked_cells(self):
+        board = Board()
+        for x in range(10):
+            board.grid[19][x] = RED      # floor of locked blocks
+        board.grid[19][9] = BLACK
+        piece = ShapeO(3, 0, (1, 2, 3))
+        while board.is_valid_pos(piece, adj_y=1):
+            piece.y += 0.05              # same step as main.py gravity
+        board.lock_shape(piece)
+        self.assertEqual(sum(row.count(RED) for row in board.grid), 9)
+        self.assertEqual(sum(row.count((1, 2, 3)) for row in board.grid), 4)
+
+
 class TestBoardLockShape(unittest.TestCase):
 
     def setUp(self):

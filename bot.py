@@ -8,7 +8,7 @@ player can see it "thinking".
 
 import copy
 import random
-from logic import Board
+from logic import Board, cell
 
 
 # ── Heuristic weights ────────────────────────────────────────────────────────
@@ -74,8 +74,8 @@ def _simulate_drop(board: Board, piece, rotation: int, target_x: int):
     # Copy grid and lock
     sim_grid = [row[:] for row in board.grid]
     for px, py in sim_piece.get_image():
-        ny = round(sim_piece.y + py)
-        nx = round(sim_piece.x + px)
+        ny = cell(sim_piece.y + py)
+        nx = cell(sim_piece.x + px)
         if 0 <= ny < board.height and 0 <= nx < board.width:
             sim_grid[ny][nx] = sim_piece.color
 

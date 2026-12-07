@@ -1,6 +1,18 @@
+import math
 from abc import ABC, abstractmethod
 
 LINE_SCORES = {1: 100, 2: 300, 3: 500, 4: 800}
+
+
+def cell(v):
+    """Grid cell for a (possibly fractional) position.
+
+    Gravity moves pieces by fractions of a row, so positions must map to cells
+    with floor(). round() uses banker's rounding (round(8.5) == 8 but
+    round(9.5) == 10), which made the 'row below' check skip a row and let
+    pieces sink into the stack and overwrite locked blocks.
+    """
+    return math.floor(v)
 
 class Tetromino(ABC):
     def __init__(self, x, y, color):
@@ -28,9 +40,8 @@ class Board:
     def is_valid_pos(self, shape, adj_x=0, adj_y=0):
         """Checks if the piece's next position is within bounds and not overlapping."""
         for px, py in shape.get_image():
-            # Fix #5: use round() instead of int() to avoid float truncation drift
-            nx = round(shape.x + px + adj_x)
-            ny = round(shape.y + py + adj_y)
+            nx = cell(shape.x + px + adj_x)
+            ny = cell(shape.y + py + adj_y)
 
             # Check floor and walls
             if nx < 0 or nx >= self.width or ny >= self.height:
@@ -42,7 +53,7 @@ class Board:
 
     def lock_shape(self, shape):
         for px, py in shape.get_image():
-            ny, nx = round(shape.y + py), round(shape.x + px)  # Fix #5: round() here too
+            ny, nx = cell(shape.y + py), cell(shape.x + px)
             if 0 <= ny < self.height:
                 self.grid[ny][nx] = shape.color
 
